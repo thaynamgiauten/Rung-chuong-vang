@@ -4,7 +4,7 @@ TPL.ten='mẫu cũ'; TPL.name=[540,375,945,462];
 /* Mẫu phiếu QM 2025 – CV 1239: các ô xếp thành lưới đều nên sinh toạ độ bằng công thức */
 const TPL2 = (() => {
   const grid=(x0,dx,nx,y0,dy,ny)=>Array.from({length:ny},(_,r)=>Array.from({length:nx},(_,c)=>[x0+dx*c, y0+dy*r]));
-  const T={ten:'QM 2025 – CV 1239', name:[610,350,960,408], size:[1500,2000],
+  const T={ten:'QM 2025 – CV 1239', name:[604,345,1000,410], size:[1500,2000],
     sbd:grid(1034.1,26,8,222.2,37.25,10), made:grid(1303.8,25.55,4,222.2,37.25,10)};
   for(let b=0;b<4;b++) T['p1_'+b]=grid(177.7+325*b,67.6,4,730.6,31.55,10);
   for(let b=0;b<8;b++) T['p2_'+b]=grid(177.5+325*(b>>1)+135.4*(b%2),67.7,2,1201.1,31.6,4);
