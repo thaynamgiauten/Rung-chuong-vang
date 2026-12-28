@@ -20,6 +20,7 @@ const TPL2 = (() => {
 })();
 const TPLS=[TPL,TPL2];
 /* ===== OMR: đọc phiếu trả lời từ ảnh xám ===== */
+const HIT=0.75; // tỉ lệ ô vuông định vị phải khớp
 const OMR = (() => {
   const BR = 12; // bán kính ô tô trong không gian mẫu
 
@@ -50,7 +51,7 @@ const OMR = (() => {
     for(let y=0;y<H;y++){ const y0=Math.max(0,y-R),y1=Math.min(H,y+R+1);
       for(let x=0;x<W;x++){ const x0=Math.max(0,x-R),x1=Math.min(W,x+R+1);
         const m=(I[y1*(W+1)+x1]-I[y0*(W+1)+x1]-I[y1*(W+1)+x0]+I[y0*(W+1)+x0])/((y1-y0)*(x1-x0));
-        bin[y*W+x]= g[y*W+x] < m-25 && g[y*W+x] < 150 ? 1 : 0; } }
+        bin[y*W+x]= g[y*W+x] < m*0.72 && g[y*W+x] < m-14 ? 1 : 0; } }
     // gán nhãn thành phần liên thông (BFS)
     const lab=new Int32Array(W*H), out=[], st=new Int32Array(W*H);
     let L=0;
@@ -86,20 +87,24 @@ const OMR = (() => {
     // mỗi góc lấy vài ứng viên, chọn bộ 4 góc làm nhiều ô định vị khớp nhất (tránh nhầm vật trên bàn)
     const top=f=>sq.slice().sort((a,b)=>f(b)-f(a)).slice(0,7);
     const cTL=top(q=>-(q.x+q.y)), cTR=top(q=>q.x-q.y), cBR=top(q=>q.x+q.y), cBL=top(q=>q.y-q.x);
-    let imC=null, Hm=null, bestSc=-1;
+    let imC=null, Hm=null, bestSc=-1; const seen=new Uint8Array(sq.length);
     for(const a of cTL) for(const b of cTR) for(const c of cBR) for(const d of cBL){
       const as=[a.a,b.a,c.a,d.a]; if(Math.max(...as)>4*Math.min(...as)) continue;
       const w1=b.x-a.x, w2=c.x-d.x, h1=d.y-a.y, h2=c.y-b.y;
       if(w1<W*0.2||w2<W*0.2||h1<H*0.2||h2<H*0.2||w1/w2>2||w2/w1>2||h1/h2>2||h2/h1>2) continue;
-      const pts=[[a.x,a.y],[b.x,b.y],[c.x,c.y],[d.x,d.y]], hh=solveH(tpC,pts);
+      const pts=[[a.x,a.y],[b.x,b.y],[c.x,c.y],[d.x,d.y]];
+      // tứ giác phải lồi và các góc không quá méo
+      let good=true; for(let k=0;k<4;k++){ const p=pts[k],n=pts[(k+1)%4],o=pts[(k+3)%4], ux=n[0]-p[0],uy=n[1]-p[1],vx=o[0]-p[0],vy=o[1]-p[1]; if((ux*vy-uy*vx)/(Math.hypot(ux,uy)*Math.hypot(vx,vy))<0.6){ good=false; break; } }
+      if(!good) continue;
+      const hh=solveH(tpC,pts); seen.fill(0);
       const u=Math.hypot(b.x-a.x,b.y-a.y)/Math.hypot(tpC[1][0]-tpC[0][0],tpC[1][1]-tpC[0][1]), lim=(22*u)**2;
       let sc=0;
-      for(const m of M){ const p=apH(hh,m[0],m[1]); let bd=lim;
-        for(const q of sq){ const e=(q.x-p[0])**2+(q.y-p[1])**2; if(e<bd) bd=e; }
-        sc+=1-bd/lim; }
+      for(const m of M){ const p=apH(hh,m[0],m[1]); let bd=lim, bi=-1;
+        for(let k=0;k<sq.length;k++){ const q=sq[k], e=(q.x-p[0])**2+(q.y-p[1])**2; if(e<bd){ bd=e; bi=k; } }
+        if(bi>=0&&!seen[bi]){ seen[bi]=1; sc+=1-bd/lim; } }
       if(sc>bestSc){ bestSc=sc; imC=pts; Hm=hh; }
     }
-    if(!imC) return {error:'Không tìm thấy đủ 4 ô vuông ở góc phiếu.'};
+    if(!imC||bestSc/M.length<HIT) return {error:'Không thấy đủ các ô vuông định vị trên phiếu.',hit:bestSc/M.length};
     const s=Math.hypot(imC[1][0]-imC[0][0],imC[1][1]-imC[0][1])/Math.hypot(tpC[1][0]-tpC[0][0],tpC[1][1]-tpC[0][1]);
     if(!(s>0.15)) return {error:'Ảnh quá nhỏ hoặc không nhận ra phiếu.'};
     // khớp các ô định vị nhỏ -> sai lệch cục bộ
@@ -114,12 +119,12 @@ const OMR = (() => {
     const px=(x,y)=>{ x=Math.round(x); y=Math.round(y); return (x<0||y<0||x>=W||y>=H)?255:g[y*W+x]; };
     const ringMean=(x,y)=>{ let t=0; for(let k=0;k<16;k++){ const a=k*Math.PI/8; t+=px(x+Math.cos(a)*R*0.92,y+Math.sin(a)*R*0.92);} return t/16; };
     const outMean=(x,y)=>{ let t=0; for(let k=0;k<16;k++){ const a=k*Math.PI/8; t+=px(x+Math.cos(a)*R*1.45,y+Math.sin(a)*R*1.45);} return t/16; };
-    const inner=(x,y)=>{ const r=R*0.5, r2=r*r; let t=0,n=0;
+    const inner=(x,y,k)=>{ const r=R*k, r2=r*r; let t=0,n=0;
       for(let dy=-Math.ceil(r);dy<=r;dy++) for(let dx=-Math.ceil(r);dx<=r;dx++) if(dx*dx+dy*dy<=r2){ t+=px(x+dx,y+dy); n++; }
       return t/n; };
-    const marks=[], fits=[];
+    const marks=[], fits=[], TH=0.065;
     // mỗi khối: dò dịch chuyển nhỏ cho khớp vòng tròn, rồi đo độ đậm
-    function block(pts){ // pts: mảng [x,y] mẫu -> trả về {pos, d}
+    function block(pts,k0=0.62){ // pts: mảng [x,y] mẫu -> trả về {pos, d}
       const base=pts.map(p=>map(p[0],p[1]));
       let best=[0,0],bs=-1e9; const S=Math.max(2,Math.round(7*s));
       for(let dy=-S;dy<=S;dy++) for(let dx=-S;dx<=S;dx++){
@@ -133,47 +138,52 @@ const OMR = (() => {
       const x0=Math.min(...xs)-R*2,x1=Math.max(...xs)+R*2,y0=Math.min(...ys)-R*2,y1=Math.max(...ys)+R*2;
       const vals=[]; for(let y=y0;y<y1;y+=2) for(let x=x0;x<x1;x+=2) vals.push(px(x,y));
       vals.sort((a,b)=>a-b); const bg=Math.max(60,vals[Math.floor(vals.length*0.85)]);
-      return pos.map(p=>{ const o=[]; for(let k=0;k<16;k++){ const a=k*Math.PI/8; o.push(px(p[0]+Math.cos(a)*R*1.45,p[1]+Math.sin(a)*R*1.45)); }
-        o.sort((a,b)=>a-b); const lb=Math.max(40,Math.min(o[11],bg*1.1));
-        return {x:p[0],y:p[1],d:1-inner(p[0],p[1])/lb}; });
+      const cells=pos.map(p=>{ const o=[]; for(let k=0;k<16;k++){ const a=k*Math.PI/8; o.push(px(p[0]+Math.cos(a)*R*1.45,p[1]+Math.sin(a)*R*1.45)); }
+        o.sort((a,b)=>a-b); const lb=Math.max(25,Math.min(o[11],bg*1.1));
+        return {x:p[0],y:p[1],raw:1-inner(p[0],p[1],k0)/lb}; });
+      // mỗi khối có nhiều ô trống: lấy chúng làm mốc, ô nào sậm hơn mốc rõ rệt là ô được tô
+      const q=cells.map(c=>c.raw).sort((a,b)=>a-b), nen=(q[Math.floor(q.length*0.2)]+q[Math.floor(q.length*0.4)])/2;
+      cells.forEach(c=>{ c.d=c.raw-nen; }); return cells;
     }
-    const TH=0.25;
+    const FAINT=0.17;
     // chọn trong một nhóm lựa chọn: trả về chỉ số hoặc -1 (trống) / -2 (tô nhiều)
+    let faint=false;
     function choose(cells){
-      const ds=cells.map(c=>c.d), mx=Math.max(...ds), i=ds.indexOf(mx);
-      const on=ds.filter(d=>d>TH && d>mx*0.7).length;
-      let r = mx<TH ? -1 : (on>1 ? -2 : i);
-      cells.forEach((c,k)=>marks.push({x:c.x,y:c.y,r:R,st: r===-2 && c.d>TH ? 'warn' : (k===r?'on':'off')}));
+      const ds=cells.map(c=>c.d), mx=Math.max(...ds), i=ds.indexOf(mx), th=TH, nhi=Math.max(...ds.filter((_,k)=>k!==i));
+      const on=ds.filter(d=>d>th && d>mx*0.6).length;
+      // ô rất mờ chỉ nhận khi sậm hơn hẳn các ô cùng hàng/cột
+      const r = mx<th || (mx<0.12 && mx-nhi<0.035) ? -1 : (on>1 ? -2 : i);
+      faint = r>=0 && mx<FAINT;
+      cells.forEach((c,k)=>marks.push({x:c.x,y:c.y,r:R,d:c.d,st: r===-2 ? (c.d>th && c.d>mx*0.6?'warn':'off') : (k===r?(faint?'faint':'on'):'off')}));
       return r;
     }
-    const digits=(G)=>{ const cells=block(G.flat()); const C=G[0].length, out=[];
+    const digits=(G)=>{ const cells=block(G.flat(),0.5); const C=G[0].length, out=[];
       for(let c=0;c<C;c++){ const col=[]; for(let r=0;r<G.length;r++) col.push(cells[r*C+c]); out.push(choose(col)); }
       return out; };
     const flags=[];
     const dstr=a=>a.map(v=>v>=0?String(v):(v===-2?'?':'')).join('');
-    const sbdA=digits(T.sbd), mdA=digits(T.made);
-    if(sbdA.includes(-2)) flags.push('Số báo danh tô nhiều ô');
+    const mdA=digits(T.made);
     if(mdA.includes(-2)) flags.push('Mã đề tô nhiều ô');
     const p1=[];
     for(let b=0;b<4;b++){ const G=T['p1_'+b], cells=block(G.flat());
-      for(let r=0;r<10;r++){ const k=choose(cells.slice(r*4,r*4+4)); p1.push(k>=0?'ABCD'[k]:''); if(k===-2) flags.push('Phần I câu '+(b*10+r+1)+' tô nhiều đáp án'); } }
+      for(let r=0;r<10;r++){ const k=choose(cells.slice(r*4,r*4+4)); p1.push(k>=0?'ABCD'[k]:''); if(k===-2) flags.push('Phần I câu '+(b*10+r+1)+' tô nhiều đáp án'); else if(faint) flags.push('Phần I câu '+(b*10+r+1)+' tô mờ'); } }
     const p2=[];
-    for(let b=0;b<8;b++){ const G=T['p2_'+b], cells=block(G.flat()), q=[];
-      for(let r=0;r<4;r++){ const k=choose(cells.slice(r*2,r*2+2)); q.push(k===0?'Đ':k===1?'S':''); if(k===-2) flags.push(`Phần II câu ${b+1}${'abcd'[r]} tô cả Đ và S`); }
+    for(let b=0;b<8;b++){ const cells=block(T['p2_'+b].flat()), q=[];
+      for(let r=0;r<4;r++){ const k=choose(cells.slice(r*2,r*2+2)); q.push(k===0?'Đ':k===1?'S':''); if(k===-2) flags.push(`Phần II câu ${b+1}${'abcd'[r]} tô cả Đ và S`); else if(faint) flags.push(`Phần II câu ${b+1}${'abcd'[r]} tô mờ`); }
       p2.push(q); }
     const p3=[];
     for(let b=0;b<6;b++){ const Q=T['p3_'+b];
       const all=[Q.minus,...Q.comma,...Q.digits.flat()], cells=block(all);
       const mi=cells[0], cm=[cells[1],cells[2]], dg=cells.slice(3);
-      let str='', bad=false;
+      let str='', bad=false, fa=false;
       for(let c=0;c<4;c++){ const opts=[], sym=[];
         if(c===0){opts.push(mi);sym.push('-');}
         if(c===1||c===2){opts.push(cm[c-1]);sym.push(',');}
         for(let r=0;r<10;r++){opts.push(dg[r*4+c]);sym.push(String(r));}
-        const k=choose(opts); if(k>=0) str+=sym[k]; if(k===-2) bad=true; }
-      if(bad) flags.push(`Phần III câu ${b+1} có cột tô nhiều ô`);
+        const k=choose(opts); if(k>=0) str+=sym[k]; if(k===-2) bad=true; if(faint) fa=true; }
+      if(bad) flags.push(`Phần III câu ${b+1} có cột tô nhiều ô`); else if(fa) flags.push(`Phần III câu ${b+1} tô mờ`);
       p3.push(str); }
-    return {T, fit:fits.reduce((a,b)=>a+b,0)/fits.length, toImg:map, sbd:dstr(sbdA), made:dstr(mdA), p1, p2, p3, marks, flags, corners:imC};
+    return {T, hit:bestSc/M.length, fit:fits.reduce((a,b)=>a+b,0)/fits.length, toImg:map, made:dstr(mdA), p1, p2, p3, marks, flags, corners:imC};
   }
   return {read, readAuto};
 })();
@@ -185,5 +195,5 @@ if(typeof WorkerGlobalScope!=='undefined') onmessage=e=>{
   if(r.error) return postMessage({id,r:{error:r.error}});
   const [x0,y0,x1,y1]=r.T.name;
   const nameBox=[[x0,y0],[x1,y0],[x1,y1],[x0,y1]].map(p=>r.toImg(p[0],p[1]));
-  postMessage({id,r:{fit:r.fit,ten:r.T.ten,sbd:r.sbd,made:r.made,p1:r.p1,p2:r.p2,p3:r.p3,marks:r.marks,flags:r.flags,corners:r.corners,nameBox}});
+  postMessage({id,r:{fit:r.fit,ten:r.T.ten,made:r.made,p1:r.p1,p2:r.p2,p3:r.p3,marks:r.marks,flags:r.flags,corners:r.corners,nameBox}});
 };
