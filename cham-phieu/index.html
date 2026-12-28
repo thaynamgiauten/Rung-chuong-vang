@@ -63,7 +63,7 @@ th,td{border:1px solid var(--line);padding:9px 8px;text-align:left;vertical-alig
 </style>
 </head>
 <body>
-<header><h1>Chấm phiếu trắc nghiệm</h1><p><span id="hd"></span> Chạy hoàn toàn trên điện thoại, không cần mạng, không gửi ảnh đi đâu.</p><p style="font-size:13px;margin-top:4px">Bản 4</p></header>
+<header><h1>Chấm phiếu trắc nghiệm</h1><p><span id="hd"></span> Chạy hoàn toàn trên điện thoại, không cần mạng, không gửi ảnh đi đâu.</p><p style="font-size:13px;margin-top:4px">Bản 5</p></header>
 <main>
 <div class="card" id="inst" hidden><b>Đưa app ra màn hình chính</b><p class="h">Mở trang này bằng Safari → bấm nút <b>Chia sẻ</b> → <b>Thêm vào MH chính</b>. Sau đó mở từ biểu tượng “Chấm phiếu” rồi mới nạp đáp án, vì dữ liệu trong app và trong Safari lưu riêng.</p></div>
 
@@ -86,12 +86,12 @@ th,td{border:1px solid var(--line);padding:9px 8px;text-align:left;vertical-alig
 <button class="btn" id="bCam">Mở camera chấm phiếu</button>
 <p class="h">Đưa camera lên phiếu, thấy các vòng xanh nằm đúng ô đã tô thì bấm nút <b>Chấm</b>. Máy không tự chấm khi thầy chưa bấm.</p>
 <label class="btn o">Hoặc chọn ảnh phiếu có sẵn<input type="file" id="fImg" accept="image/heic,image/heif,image/jpeg,image/png,image/webp,.heic,.heif,.jpg,.jpeg,.png" multiple></label><p class="h">Nên chọn mỗi đợt khoảng 10–15 ảnh. Chọn thêm đợt nữa thì ảnh được cộng dồn, sau đó bấm Chấm một lần.</p><div id="imgMsg"></div><button class="btn" id="bImg" style="margin-top:10px" hidden></button><button class="btn o r" id="bImgX" style="margin-top:8px" hidden>Bỏ ảnh đã chọn</button>
-<details><summary>Cách chụp/scan để máy đọc đúng</summary><p class="h">Cầm điện thoại dọc, song song với mặt phiếu. Thấy đủ 4 ô vuông đen ở 4 góc. Phiếu phẳng, đủ sáng, tránh bóng tay. Khi các vòng xanh nằm đúng trên ô đã tô thì bấm Chấm và giữ yên máy một chút.</p></details></div>
+<details><summary>Cách chụp/scan để máy đọc đúng</summary><p class="h">Cầm điện thoại dọc, song song với mặt phiếu. Thấy đủ 4 ô vuông đen ở 4 góc. Phiếu phẳng, đủ sáng, tránh bóng tay. Đừng để đèn chiếu lóa lên nét chì: nếu ô tô trông sáng bóng, thầy nghiêng đèn hoặc dịch phiếu sang chỗ khác. Khi các vòng xanh nằm đúng trên ô đã tô thì bấm Chấm và giữ yên máy một chút.</p></details></div>
 
 <div class="card"><h2><i>3</i>Kết quả <span id="cnt" style="font-weight:400;color:var(--mute)"></span></h2>
 <button class="btn" id="bXls">Xuất file Excel bảng điểm</button><p class="h">Bấm vào từng phiếu để xem ảnh, sửa tên hoặc sửa đáp án đọc nhầm.</p>
 <div id="list"></div><div class="row"><button class="btn o r" id="bClr">Xoá hết kết quả</button></div></div>
-<p class="h" style="text-align:center">Bản 28/12/2026 · 4</p>
+<p class="h" style="text-align:center">Bản 28/12/2026 · 5</p>
 <datalist id="dlHs"></datalist></main>
 
 <div class="full" id="cam" hidden><div class="view"><video id="vid" playsinline muted autoplay></video><canvas id="ov"></canvas><div class="tip" id="tip"></div></div>
@@ -260,7 +260,7 @@ function grade(r){ const k=S.keys[r.code]; if(!k) return null;
 const who=r=>{ const [name,lop]=String(r.name||'').split(' – '); return {name,lop:lop||''}; };
 
 /* ---- Bộ đọc phiếu ---- */
-const W=new Worker('omr.js?v=3'); let wid=0; const wait={};
+const W=new Worker('omr.js?v=5'); let wid=0; const wait={};
 W.onmessage=e=>{ const f=wait[e.data.id]; delete wait[e.data.id]; f&&f(e.data.r); };
 W.onerror=()=>{ for(const i in wait){ wait[i]({error:'Bộ đọc phiếu bị lỗi, thầy mở lại app.'}); delete wait[i]; } };
 const omr=(cx,w,h)=>{ const d=cx.getImageData(0,0,w,h).data,g=new Uint8Array(w*h); for(let i=0,j=0;i<g.length;i++,j+=4) g[i]=(d[j]*77+d[j+1]*150+d[j+2]*29)>>8; return new Promise(ok=>{ const id=++wid; wait[id]=ok; W.postMessage({id,g,W:w,H:h},[g.buffer]); }); };
@@ -273,13 +273,12 @@ function hwCode(hw){
   const t=hw.map(p=>p.indexOf(Math.max(...p))).join(''); if(!C.includes(t)) return '';
   for(let i=0;i<4;i++){ const vary=C.some(c=>c[i]!==t[i]); if(hw[i][t[i]]<(vary?.9:.45)) return ''; } return t;
 }
-// trả về {code, note}: ô tô là chính, chữ viết để đối chiếu hoặc bù khi ô tô không rõ
+// trả về {code, note}: chỉ chấm theo ô tô; chữ viết tay chỉ để gợi ý cho thầy chọn
 function pickCode(r){
-  const b=codeFor(r.made), w=hwCode(r.hw);
-  if(b) return {code:b,note:w&&w!==b&&b.length===4?`Mã đề tô là ${b} nhưng chữ viết giống ${w}. Đang chấm theo ô tô, thầy xem lại`:''};
-  const hop=w&&[...r.mp].filter((c,i)=>c!=='_'&&c!==w[i]).length<=1;
-  if(hop) return {code:w,note:`Mã đề ${w} lấy theo chữ viết tay vì ô tô ${r.made?`đọc được “${r.mp}”`:'không rõ'}, thầy xem lại`};
-  return {code:'',note:r.made?`Mã đề đọc được “${r.made}” chưa có đáp án`:'Chưa đọc được mã đề, thầy chọn mã'};
+  const b=codeFor(r.made); if(b) return {code:b,note:''};
+  const seen=[...r.mp].filter(c=>c!=='_').length, M=seen>=2?Object.keys(S.keys).filter(c=>c.length===4&&[...r.mp].every((d,i)=>d==='_'||d===c[i])):[];
+  if(M.length===1) return {code:M[0],note:`Mã đề ${M[0]} suy ra từ các ô đọc được “${r.mp}”, thầy xem lại`};
+  const w=hwCode(r.hw); return {code:'',note:(r.made?`Mã đề đọc được “${r.mp}” chưa có đáp án`:'Chưa đọc được mã đề')+(w?`, chữ viết có vẻ là ${w}`:'')+'. Thầy bấm vào phiếu để chọn mã'};
 }
 function ring(c,r){ r.marks.forEach(m=>{ if(m.st==='off') return; c.beginPath(); c.arc(m.x,m.y,m.r*1.3,0,7); c.lineWidth=Math.max(2,m.r*.35); c.strokeStyle=m.st==='on'?'#16a34a':'#f59e0b'; c.stroke(); }); }
 // tạo bản ghi từ ảnh đang nằm trong cv
@@ -294,7 +293,7 @@ function record(r){
   const e=[e1.length&&'I câu '+e1.join(', '),e2.length&&'II ý '+e2.join(', '),e3.length&&'III câu '+e3.join(', ')].filter(Boolean); if(e.length) flags.push('Máy thấy để trống: Phần '+e.join('; Phần '));
   const mo=flags.filter(f=>/ tô mờ$/.test(f)); if(mo.length>2){ const g={}; mo.forEach(f=>{ const m=f.match(/^Phần (I+) câu (\S+)/); (g[m[1]]=g[m[1]]||[]).push(m[2]); mo.length&&flags.splice(flags.indexOf(f),1); }); flags.push('Tô mờ, thầy xem lại: '+Object.entries(g).map(([p,x])=>`Phần ${p} câu ${x.join(', ')}`).join('; ')); }
   if(pc.note) flags.unshift(pc.note);
-  if(K){ const e=r.p1.slice(K.p1.length).filter(Boolean).length+(K.p2.length?r.p2.slice(K.p2.length).flat().filter(Boolean).length:0)+(K.p3.length?r.p3.slice(K.p3.length).filter(Boolean).length:0); if(e) flags.push(`Có ${e} ô tô ngoài số câu của đề`); }
+  if(K){ const e=r.p1.slice(K.p1.length).filter(Boolean).length+(K.p2.length?r.p2.slice(K.p2.length).flat().filter(Boolean).length:0)+(K.p3.length?r.p3.slice(K.p3.length).filter(Boolean).length:0); if(e>2) flags.push(`Có ${e} ô tô ngoài số câu của đề`); }
   const sig=x=>JSON.stringify([x.p1,x.p2,x.p3]), me=sig(r), tw=R.findIndex(x=>x.code===code&&(x.sig||sig(x))===me); if(tw>=0) flags.push(`Bài làm giống hệt phiếu số ${tw+1}, có thể quét trùng`);
   return {id:Date.now()+Math.random(),sig:me,made:r.made,code,name:'',mc,p1:r.p1,p2:r.p2,p3:r.p3,flags,crop,img:c.toDataURL('image/jpeg',.7)};
 }

@@ -149,47 +149,57 @@ const OMR = (() => {
       return sw?[p[0]+sx/sw,p[1]+sy/sw]:p; };
     const R=BR*s;
     const px=(x,y)=>{ x=Math.round(x); y=Math.round(y); return (x<0||y<0||x>=W||y>=H)?255:g[y*W+x]; };
-    const ringMean=(x,y)=>{ let t=0; for(let k=0;k<16;k++){ const a=k*Math.PI/8; t+=px(x+Math.cos(a)*R*0.92,y+Math.sin(a)*R*0.92);} return t/16; };
-    const outMean=(x,y)=>{ let t=0; for(let k=0;k<16;k++){ const a=k*Math.PI/8; t+=px(x+Math.cos(a)*R*1.45,y+Math.sin(a)*R*1.45);} return t/16; };
-    const inner=(x,y,k)=>{ const r=R*k, r2=r*r; let t=0,n=0;
-      for(let dy=-Math.ceil(r);dy<=r;dy++) for(let dx=-Math.ceil(r);dx<=r;dx++) if(dx*dx+dy*dy<=r2){ t+=px(x+dx,y+dy); n++; }
-      return t/n; };
-    const marks=[], fits=[], TH=0.065;
+    const CS=Array.from({length:24},(_,k)=>[Math.cos(k*Math.PI/12),Math.sin(k*Math.PI/12)]);
+    const circ=(x,y,r)=>{ let t=0; for(const [c,q] of CS) t+=px(x+c*r,y+q*r); return t/24; };
+    // trung bình và độ gợn (vân chì) bên trong ô
+    const inner=(x,y,r)=>{ const r2=r*r; let t=0,q=0,n=0;
+      for(let dy=-Math.ceil(r);dy<=r;dy++) for(let dx=-Math.ceil(r);dx<=r;dx++) if(dx*dx+dy*dy<=r2){ const v=px(x+dx,y+dy); t+=v; q+=v*v; n++; }
+      t/=n; return [t,Math.sqrt(Math.max(0,q/n-t*t))]; };
+    const marks=[], fits=[], TH=0.11, KG=1.5;
     // mỗi khối: dò dịch chuyển nhỏ cho khớp vòng tròn, rồi đo độ đậm
-    function block(pts,k0=0.62){ // pts: mảng [x,y] mẫu -> trả về {pos, d}
-      const base=pts.map(p=>map(p[0],p[1]));
+    // rt: bán kính vòng tròn in trên mẫu (ô mã đề nhỏ hơn các ô còn lại); q: tỉ lệ vùng đo bên trong
+    function block(pts,rt=BR-1,q=0.72){
+      const base=pts.map(p=>map(p[0],p[1])), rr=rt*s, ro=rr+Math.max(1.6,2.1*s);
       let best=[0,0],bs=-1e9; const S=Math.max(2,Math.round(7*s));
       for(let dy=-S;dy<=S;dy++) for(let dx=-S;dx<=S;dx++){
-        let sc=0; base.forEach(p=>{ sc+=outMean(p[0]+dx,p[1]+dy)-ringMean(p[0]+dx,p[1]+dy); });
-        if(sc>bs){bs=sc;best=[dx,dy];} }
-      const pos=base.map(p=>[p[0]+best[0],p[1]+best[1]]);
-      // độ khớp: tỉ lệ ô có viền vòng tròn đậm hơn phía ngoài
-      fits.push(...pos.map(p=>{ const o=outMean(p[0],p[1]); return (o-ringMean(p[0],p[1]))/Math.max(40,o)>0.08 ? 1 : 0; }));
-      // nền giấy: phân vị 85 của vùng khối
+        let sc=0; for(const p of base) sc+=Math.min(60,circ(p[0]+dx,p[1]+dy,ro)-circ(p[0]+dx,p[1]+dy,rr));
+        sc-=base.length*(dx*dx+dy*dy)*0.06; if(sc>bs){bs=sc;best=[dx,dy];} }
+      // giấy cong: dò lệch riêng từng ô rồi khớp thành một phép biến đổi mượt cho cả khối, bỏ ô dò nhầm vào đường kẻ
+      const near=(p,m,pen)=>{ let b=[0,0],v0=-1e9; for(let dy=-m;dy<=m;dy++) for(let dx=-m;dx<=m;dx++){ const v=circ(p[0]+dx,p[1]+dy,ro)-circ(p[0]+dx,p[1]+dy,rr)-(dx*dx+dy*dy)*pen; if(v>v0){v0=v;b=[dx,dy];} } return b; };
+      let pos=base.map(p=>[p[0]+best[0],p[1]+best[1]]);
+      const cxm=pos.reduce((t,p)=>t+p[0],0)/pos.length, cym=pos.reduce((t,p)=>t+p[1],0)/pos.length, D=pos.map(p=>near(p,Math.max(3,Math.round(4*s)),0.3)); let w=D.map(()=>1), fit=()=>[0,0];
+      for(let it=0;it<5;it++){ const A=[[0,0,0],[0,0,0],[0,0,0]],B=[[0,0],[0,0],[0,0]];
+        pos.forEach((p,i)=>{ const u=[1,(p[0]-cxm)/50,(p[1]-cym)/50]; for(let a=0;a<3;a++){ for(let b=0;b<3;b++) A[a][b]+=w[i]*u[a]*u[b]; for(let b=0;b<2;b++) B[a][b]+=w[i]*u[a]*D[i][b]; } });
+        for(let a=1;a<3;a++) A[a][a]+=0.5; A[0][0]+=0.01;
+        const M=A.map((r,i)=>[...r,...B[i]]); for(let c=0;c<3;c++) for(let r=0;r<3;r++) if(r!==c){ const f=M[r][c]/M[c][c]; for(let k=c;k<5;k++) M[r][k]-=f*M[c][k]; }
+        const K=[0,1].map(b=>[0,1,2].map(a=>M[a][3+b]/M[a][a])); fit=p=>K.map(k=>k[0]+k[1]*(p[0]-cxm)/50+k[2]*(p[1]-cym)/50);
+        w=pos.map((p,i)=>{ const f=fit(p); return 1/(1+((f[0]-D[i][0])**2+(f[1]-D[i][1])**2)/0.8); }); }
+      pos=pos.map(p=>{ const f=fit(p); return [p[0]+f[0],p[1]+f[1]]; }).map(p=>{ const b=near(p,1,2); return [p[0]+b[0],p[1]+b[1]]; });
+      fits.push(...pos.map(p=>{ const o=circ(p[0],p[1],ro); return (o-circ(p[0],p[1],rr))/Math.max(40,o)>0.02 ? 1 : 0; }));
       const xs=pos.map(p=>p[0]), ys=pos.map(p=>p[1]);
       const x0=Math.min(...xs)-R*2,x1=Math.max(...xs)+R*2,y0=Math.min(...ys)-R*2,y1=Math.max(...ys)+R*2;
       const vals=[]; for(let y=y0;y<y1;y+=2) for(let x=x0;x<x1;x+=2) vals.push(px(x,y));
-      vals.sort((a,b)=>a-b); const bg=Math.max(60,vals[Math.floor(vals.length*0.85)]);
-      const cells=pos.map(p=>{ const o=[]; for(let k=0;k<16;k++){ const a=k*Math.PI/8; o.push(px(p[0]+Math.cos(a)*R*1.45,p[1]+Math.sin(a)*R*1.45)); }
-        o.sort((a,b)=>a-b); const lb=Math.max(25,Math.min(o[11],bg*1.1));
-        return {x:p[0],y:p[1],raw:1-inner(p[0],p[1],k0)/lb}; });
-      // mỗi khối có nhiều ô trống: lấy chúng làm mốc, ô nào sậm hơn mốc rõ rệt là ô được tô
-      const q=cells.map(c=>c.raw).sort((a,b)=>a-b), nen=(q[Math.floor(q.length*0.2)]+q[Math.floor(q.length*0.4)])/2;
-      cells.forEach(c=>{ c.d=c.raw-nen; }); return cells;
+      vals.sort((a,b)=>a-b); const bg=Math.max(40,vals[Math.floor(vals.length*0.85)]);
+      const cells=pos.map(p=>{ const o=CS.map(([c,v])=>px(p[0]+c*ro*1.12,p[1]+v*ro*1.12)).sort((a,b)=>a-b);
+        const lb=Math.max(25,Math.min(o[18],bg*1.1)), [m,sd]=inner(p[0],p[1],rr*q); return {x:p[0],y:p[1],raw:1-m/lb,sr:sd/lb}; });
+      const mid=k=>{ const v=cells.map(c=>c[k]).sort((a,b)=>a-b); return (v[Math.floor(v.length*0.2)]+v[Math.floor(v.length*0.4)])/2; };
+      const nen=mid('raw'), gon=mid('sr');
+      // d: độ sậm so với ô trống + phần gợn vượt mức của ô trống (ô chì bị lóa đèn sáng như giấy nhưng vẫn gợn)
+      cells.forEach(c=>{ c.dd=c.raw-nen; c.g=Math.max(0,c.sr-gon); c.d=Math.max(c.dd,0)+KG*c.g; }); return cells;
     }
-    const FAINT=0.17;
+    const FAINT=0.15;
     // chọn trong một nhóm lựa chọn: trả về chỉ số hoặc -1 (trống) / -2 (tô nhiều)
     let faint=false;
-    function choose(cells){
+    function choose(cells,lo=0){
       const ds=cells.map(c=>c.d), mx=Math.max(...ds), i=ds.indexOf(mx), th=TH, nhi=Math.max(...ds.filter((_,k)=>k!==i));
       const on=ds.filter(d=>d>th && d>mx*0.6).length;
       // ô rất mờ chỉ nhận khi sậm hơn hẳn các ô cùng hàng/cột
-      const r = mx<th || (mx<0.12 && mx-nhi<0.035) ? -1 : (on>1 ? -2 : i);
+      const r = mx<th || mx<lo || (mx<0.15 && mx-nhi<0.04) ? -1 : (on>1 ? -2 : i);
       faint = r>=0 && mx<FAINT;
-      cells.forEach((c,k)=>marks.push({x:c.x,y:c.y,r:R,d:c.d,st: r===-2 ? (c.d>th && c.d>mx*0.6?'warn':'off') : (k===r?(faint?'faint':'on'):'off')}));
+      cells.forEach((c,k)=>marks.push({x:c.x,y:c.y,r:R,d:c.d,dd:c.dd,g:c.g,st: r===-2 ? (c.d>th && c.d>mx*0.6?'warn':'off') : (k===r?(faint?'faint':'on'):'off')}));
       return r;
     }
-    const digits=(G)=>{ const cells=block(G.flat(),0.5); const C=G[0].length, out=[];
+    const digits=(G)=>{ const cells=block(G.flat(),9,0.7); const C=G[0].length, out=[];
       for(let c=0;c<C;c++){ const col=[]; for(let r=0;r<G.length;r++) col.push(cells[r*C+c]); out.push(choose(col)); }
       return out; };
     const flags=[];
@@ -212,12 +222,14 @@ const OMR = (() => {
     for(let b=0;b<6;b++){ const Q=T['p3_'+b];
       const all=[Q.minus,...Q.comma,...Q.digits.flat()], cells=block(all);
       const mi=cells[0], cm=[cells[1],cells[2]], dg=cells.slice(3);
+      // vết tẩy: nhạt hơn hẳn ô tô đậm nhất của cùng câu thì coi như trống
+      const lo=0.3*Math.max(...cells.map(c=>c.d));
       let str='', bad=false, fa=false;
       for(let c=0;c<4;c++){ const opts=[], sym=[];
         if(c===0){opts.push(mi);sym.push('-');}
         if(c===1||c===2){opts.push(cm[c-1]);sym.push(',');}
         for(let r=0;r<10;r++){opts.push(dg[r*4+c]);sym.push(String(r));}
-        const k=choose(opts); if(k>=0) str+=sym[k]; if(k===-2) bad=true; if(faint) fa=true; }
+        const k=choose(opts,lo); if(k>=0) str+=sym[k]; if(k===-2) bad=true; if(faint) fa=true; }
       if(bad) flags.push(`Phần III câu ${b+1} có cột tô nhiều ô`); else if(fa) flags.push(`Phần III câu ${b+1} tô mờ`);
       p3.push(str); }
     return {T, hit:bestSc/M.length, fit:fits.reduce((a,b)=>a+b,0)/fits.length, toImg:map, made:dstr(mdA), mp:mdA.map(v=>v>=0?String(v):'_').join(''), hw, p1, p2, p3, marks, flags, corners:imC};
