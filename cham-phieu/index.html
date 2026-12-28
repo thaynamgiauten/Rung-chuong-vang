@@ -63,7 +63,7 @@ th,td{border:1px solid var(--line);padding:9px 8px;text-align:left;vertical-alig
 </style>
 </head>
 <body>
-<header><h1>Chấm phiếu trắc nghiệm</h1><p><span id="hd"></span> Chạy hoàn toàn trên điện thoại, không cần mạng, không gửi ảnh đi đâu.</p><p style="font-size:13px;margin-top:4px">Bản 3</p></header>
+<header><h1>Chấm phiếu trắc nghiệm</h1><p><span id="hd"></span> Chạy hoàn toàn trên điện thoại, không cần mạng, không gửi ảnh đi đâu.</p><p style="font-size:13px;margin-top:4px">Bản 4</p></header>
 <main>
 <div class="card" id="inst" hidden><b>Đưa app ra màn hình chính</b><p class="h">Mở trang này bằng Safari → bấm nút <b>Chia sẻ</b> → <b>Thêm vào MH chính</b>. Sau đó mở từ biểu tượng “Chấm phiếu” rồi mới nạp đáp án, vì dữ liệu trong app và trong Safari lưu riêng.</p></div>
 
@@ -85,13 +85,13 @@ th,td{border:1px solid var(--line);padding:9px 8px;text-align:left;vertical-alig
 <div class="card"><h2><i>2</i>Chấm phiếu</h2>
 <button class="btn" id="bCam">Mở camera chấm phiếu</button>
 <p class="h">Đưa camera lên phiếu, thấy các vòng xanh nằm đúng ô đã tô thì bấm nút <b>Chấm</b>. Máy không tự chấm khi thầy chưa bấm.</p>
-<label class="btn o">Hoặc chọn ảnh phiếu có sẵn<input type="file" id="fImg" accept="image/*" multiple></label><div id="imgMsg"></div><button class="btn" id="bImg" style="margin-top:10px" hidden></button>
+<label class="btn o">Hoặc chọn ảnh phiếu có sẵn<input type="file" id="fImg" accept="image/heic,image/heif,image/jpeg,image/png,image/webp,.heic,.heif,.jpg,.jpeg,.png" multiple></label><p class="h">Nên chọn mỗi đợt khoảng 10–15 ảnh. Chọn thêm đợt nữa thì ảnh được cộng dồn, sau đó bấm Chấm một lần.</p><div id="imgMsg"></div><button class="btn" id="bImg" style="margin-top:10px" hidden></button><button class="btn o r" id="bImgX" style="margin-top:8px" hidden>Bỏ ảnh đã chọn</button>
 <details><summary>Cách chụp/scan để máy đọc đúng</summary><p class="h">Cầm điện thoại dọc, song song với mặt phiếu. Thấy đủ 4 ô vuông đen ở 4 góc. Phiếu phẳng, đủ sáng, tránh bóng tay. Khi các vòng xanh nằm đúng trên ô đã tô thì bấm Chấm và giữ yên máy một chút.</p></details></div>
 
 <div class="card"><h2><i>3</i>Kết quả <span id="cnt" style="font-weight:400;color:var(--mute)"></span></h2>
 <button class="btn" id="bXls">Xuất file Excel bảng điểm</button><p class="h">Bấm vào từng phiếu để xem ảnh, sửa tên hoặc sửa đáp án đọc nhầm.</p>
 <div id="list"></div><div class="row"><button class="btn o r" id="bClr">Xoá hết kết quả</button></div></div>
-<p class="h" style="text-align:center">Bản 28/12/2026 · 3</p>
+<p class="h" style="text-align:center">Bản 28/12/2026 · 4</p>
 <datalist id="dlHs"></datalist></main>
 
 <div class="full" id="cam" hidden><div class="view"><video id="vid" playsinline muted autoplay></video><canvas id="ov"></canvas><div class="tip" id="tip"></div></div>
@@ -303,13 +303,22 @@ const cells=r=>[...r.mp,...r.p1,...r.p2.flat(),...r.p3];
 const diff=(a,b)=>a.reduce((n,x,i)=>n+(x!==b[i]),0);
 
 let pick=[];
-$('fImg').onchange=e=>{ pick=[...e.target.files]; e.target.value=''; $('bImg').hidden=!pick.length; $('bImg').textContent=`Chấm ${pick.length} ảnh đã chọn`; if(pick.length) $('imgMsg').innerHTML=''; };
-$('bImg').onclick=async()=>{ if(!Object.keys(S.keys).length) return toast('Thầy nạp đáp án trước'); const F=pick; pick=[]; $('bImg').hidden=true;
-  let ok=0; const er=[];
-  for(const [i,f] of F.entries()){ $('imgMsg').innerHTML=`<div class="msg w">Đang đọc ảnh ${i+1}/${F.length}…</div>`; const u=URL.createObjectURL(f);
-    try{ const im=new Image(); im.src=u; await im.decode(); let r; for(const a of [0,90,180,270]){ const [w,h]=draw(im,im.naturalWidth,im.naturalHeight,a); r=await omr(cx,w,h); if(!r.error&&r.fit>=FIT) break; r={error:1}; }
-      if(r.error) er.push(f.name); else { add(record(r)); ok++; } }catch(x){ er.push(f.name); } URL.revokeObjectURL(u); }
-  $('imgMsg').innerHTML=(ok?`<div class="msg ok">Đã chấm ${ok} phiếu.</div>`:'')+er.map(n=>`<div class="msg x">Không đọc được ${esc(n)}. Thầy chụp lại, thấy đủ 4 ô vuông ở góc.</div>`).join(''); };
+let busy=false, halt=false;
+const drawPick=()=>{ $('bImg').hidden=$('bImgX').hidden=!pick.length; $('bImg').disabled=false; $('bImg').textContent=`Chấm ${pick.length} ảnh đã chọn`; $('bImgX').textContent=busy?'Dừng lại':'Bỏ ảnh đã chọn'; };
+$('fImg').onchange=e=>{ const F=[...e.target.files]; e.target.value=''; if(!F.length) return; const key=f=>f.name+f.size+f.lastModified, has=new Set(pick.map(key)), N=F.filter(f=>!has.has(key(f)));
+  pick=pick.concat(N); if(busy) return; $('imgMsg').innerHTML=`<div class="msg ok">Đã nhận ${N.length} ảnh${F.length>N.length?`, bỏ ${F.length-N.length} ảnh chọn trùng`:''}. Thầy chọn thêm hoặc bấm Chấm.</div>`; drawPick(); $('bImg').scrollIntoView({block:'center'}); };
+$('bImgX').onclick=()=>{ if(busy){ halt=true; return; } pick=[]; $('imgMsg').innerHTML=''; drawPick(); };
+const loadImg=u=>new Promise((ok,no)=>{ const im=new Image(), t=setTimeout(()=>no(1),30000); im.onload=()=>{ clearTimeout(t); ok(im); }; im.onerror=()=>{ clearTimeout(t); no(1); }; im.src=u; });
+$('bImg').onclick=async()=>{
+  if(busy) return; if(!Object.keys(S.keys).length) return toast('Thầy nạp đáp án trước');
+  busy=true; halt=false; let ok=0,i=0; const er=[]; drawPick(); $('bImg').disabled=true; $('imgMsg').innerHTML='';
+  while(pick.length&&!halt){ const f=pick[0]; i++; $('bImg').textContent=`Đang chấm ảnh ${i}/${i+pick.length-1}…`; await new Promise(r=>setTimeout(r,0)); const u=URL.createObjectURL(f); let im=null;
+    try{ im=await loadImg(u); let r; for(const a of [0,90,180,270]){ const [w,h]=draw(im,im.naturalWidth,im.naturalHeight,a); r=await omr(cx,w,h); if(!r.error&&r.fit>=FIT) break; r={error:1}; }
+      if(r.error) er.push([f.name,'không thấy đủ 4 ô vuông ở góc phiếu']); else { add(record(r)); ok++; } }catch(x){ er.push([f.name,'máy không mở được ảnh này']); }
+    if(im) im.src=''; URL.revokeObjectURL(u); pick.shift(); }
+  busy=false; drawPick();
+  $('imgMsg').innerHTML=(ok?`<div class="msg ok">Đã chấm ${ok} phiếu.</div>`:'')+(pick.length?`<div class="msg w">Đã dừng, còn ${pick.length} ảnh chưa chấm.</div>`:'')+er.map(([n,t])=>`<div class="msg x">${esc(n)}: ${t}.</div>`).join('');
+};
 
 /* ---- Quét camera ---- */
 let stream=null,run=0,ac=null,wl=null,lastRec=null;

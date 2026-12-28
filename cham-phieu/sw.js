@@ -1,5 +1,5 @@
 // Lưu app vào máy để chạy không cần mạng. Có mạng thì luôn mở bản mới nhất.
-const C='cham-phieu-v3', F=['./','index.html','omr.js?v=3','xlsx.js','manifest.webmanifest','icon-180.png','icon-512.png'];
+const C='cham-phieu-v4', F=['./','index.html','omr.js?v=3','xlsx.js','manifest.webmanifest','icon-180.png','icon-512.png'];
 self.addEventListener('install',e=>e.waitUntil(caches.open(C).then(c=>c.addAll(F.map(f=>new Request(f,{cache:'reload'})))).then(()=>self.skipWaiting())));
 self.addEventListener('activate',e=>e.waitUntil((async()=>{
   const old=(await caches.keys()).filter(x=>x.startsWith('cham-phieu-')&&x!==C); await Promise.all(old.map(x=>caches.delete(x))); await self.clients.claim();
