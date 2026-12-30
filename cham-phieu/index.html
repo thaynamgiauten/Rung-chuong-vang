@@ -63,7 +63,7 @@ th,td{border:1px solid var(--line);padding:9px 8px;text-align:left;vertical-alig
 </style>
 </head>
 <body>
-<header><h1>Chấm phiếu trắc nghiệm</h1><p><span id="hd"></span> Chạy hoàn toàn trên điện thoại, không cần mạng, không gửi ảnh đi đâu.</p><p style="font-size:13px;margin-top:4px">Bản 7</p></header>
+<header><h1>Chấm phiếu trắc nghiệm</h1><p><span id="hd"></span> Chạy hoàn toàn trên điện thoại, không cần mạng, không gửi ảnh đi đâu.</p><p style="font-size:13px;margin-top:4px">Bản 8</p></header>
 <main>
 <div class="card" id="inst" hidden><b>Đưa app ra màn hình chính</b><p class="h">Mở trang này bằng Safari → bấm nút <b>Chia sẻ</b> → <b>Thêm vào MH chính</b>. Sau đó mở từ biểu tượng “Chấm phiếu” rồi mới nạp đáp án, vì dữ liệu trong app và trong Safari lưu riêng.</p></div>
 
@@ -95,9 +95,9 @@ th,td{border:1px solid var(--line);padding:9px 8px;text-align:left;vertical-alig
 <details><summary>Cách chụp/scan để máy đọc đúng</summary><p class="h">Cầm điện thoại dọc, song song với mặt phiếu. Thấy đủ 4 ô vuông đen ở 4 góc. Phiếu phẳng, đủ sáng, tránh bóng tay. Đừng để đèn chiếu lóa lên nét chì: nếu ô tô trông sáng bóng, thầy nghiêng đèn hoặc dịch phiếu sang chỗ khác. Khi các vòng xanh nằm đúng trên ô đã tô thì bấm Chấm và giữ yên máy một chút.</p></details></div>
 
 <div class="card"><h2><i>3</i>Kết quả <span id="cnt" style="font-weight:400;color:var(--mute)"></span></h2>
-<button class="btn" id="bAuto" style="margin-bottom:10px">Tự điền tên theo danh sách lớp</button><div id="autoMsg"></div><button class="btn o" id="bNames" style="display:block;width:100%;margin-bottom:10px">Điền tên nhanh</button><button class="btn" id="bXls">Xuất file Excel bảng điểm</button><p class="h">Bấm vào từng phiếu để xem ảnh, sửa tên hoặc sửa đáp án đọc nhầm.</p>
+<button class="btn" id="bAuto" style="margin-bottom:10px">Tự điền tên theo danh sách lớp</button><div id="autoMsg"></div><button class="btn o" id="bNames" style="display:block;width:100%;margin-bottom:10px">Điền tên nhanh</button><button class="btn" id="bXls">Xuất file Excel bảng điểm</button><label style="display:flex;gap:10px;align-items:center;margin-top:10px"><input type="checkbox" id="xImg" style="width:22px;height:22px;flex:none"><span>Lưu kèm ảnh bài làm để đối chiếu</span></label><p class="h">Bấm vào từng phiếu để xem ảnh, sửa tên hoặc sửa đáp án đọc nhầm.</p>
 <div id="list"></div><div class="row"><button class="btn o r" id="bClr">Xoá kết quả của lớp này</button></div></div>
-<p class="h" style="text-align:center">Bản 28/12/2026 · 7</p>
+<p class="h" style="text-align:center">Bản 30/12/2026 · 8</p>
 </main>
 
 <div class="full" id="cam" hidden><div class="view"><video id="vid" playsinline muted autoplay></video><canvas id="ov"></canvas><div class="tip" id="tip"></div></div>
@@ -124,7 +124,7 @@ if(!S.cls.length){ S.cls=[{id:'c1',name:'Lớp 1',auto:1,hs:(S.hs||[]).map(x=>x[
 const cls=()=>S.cls.find(c=>c.id===S.cur)||S.cls[0];
 let ALL=[], R=[]; // tất cả phiếu; phiếu của lớp đang chấm
 const view=()=>{ R=ALL.filter(r=>r.cls===cls().id); };
-let xlsFile=null;
+let xlsFile=null, making=false; // file đã tạo xong chờ lưu; đang tạo file
 const DB=new Promise((ok,no)=>{ const q=indexedDB.open('champhieu',1); q.onupgradeneeded=()=>q.result.createObjectStore('rec',{keyPath:'id'}); q.onsuccess=()=>ok(q.result); q.onerror=()=>no(q.error); });
 const dbDo=async(mode,f)=>{ const db=await DB; return new Promise((ok,no)=>{ const t=db.transaction('rec',mode), q=f(t.objectStore('rec')); t.oncomplete=()=>ok(q.result); t.onerror=t.onabort=()=>no(t.error); }); };
 const putRec=r=>dbDo('readwrite',s=>s.put(r)).catch(()=>toast('Không lưu được phiếu – bộ nhớ máy có thể đã đầy'));
@@ -261,7 +261,7 @@ function drawCls(){ const c=cls(), n=ALL.filter(r=>r.cls===c.id).length; $('cSel
   $('rosMsg').innerHTML=c.hs.length?`<div class="msg ok">${esc(c.name)}: ${c.hs.length} học sinh${n?`, đã chấm ${n} phiếu`:''}.</div>`:`<div class="msg w">${esc(c.name)} chưa có danh sách học sinh.</div>`; }
 const goCls=id=>{ S.cur=id; save(); view(); $('imgMsg').innerHTML=''; drawCls(); drawList(); };
 const newCls=(name,hs=[],auto)=>{ const c={id:'c'+Date.now()+Math.floor(Math.random()*1e6),name,hs}; if(auto) c.auto=1; S.cls.push(c); return c; };
-const locked=()=>busy||naming?(toast('Máy đang làm việc, thầy đợi xong đã'),true):false;
+const locked=()=>busy||naming||making?(toast('Máy đang làm việc, thầy đợi xong đã'),true):false;
 $('cSel').onchange=e=>{ if(locked()) return drawCls(); goCls(e.target.value); };
 let cEdit=null;
 const cOpen=c=>{ cEdit=c; $('cForm').hidden=false; $('cName').value=c&&!c.auto?c.name:''; $('cName').focus(); };
@@ -426,7 +426,8 @@ $('bUndo').onclick=()=>{ if(lastRec){ del(lastRec); showLast(null); toast('Đã 
 $('bFix').onclick=()=>{ const r=lastRec; stop(); open_(r); };
 
 /* ---- Kết quả ---- */
-function drawList(){ xlsFile=null; $('cnt').textContent=`· ${cls().name}${R.length?` (${R.length} phiếu)`:''}`; $('bXls').disabled=!R.length; { const k=R.filter(r=>!r.name).length; $('bNames').hidden=$('bAuto').hidden=!R.length; const q=R.filter(r=>r.name&&r.guess).length; if(!naming) $('autoMsg').innerHTML=q?`<div class="msg w">Có ${q} tên do máy đoán, thầy chưa xác nhận. <button class="btn o" id="bChk" style="margin-top:6px;display:block">Kiểm tra tên</button></div>`:''; $('bChk')&&($('bChk').onclick=checkNames); $('bNames').textContent=k?`Tự chọn tên bằng tay (còn ${k} phiếu)`:'Xem lại tên các phiếu'; } $('bClr').hidden=!R.length;
+const xLab=t=>{ $('bXls').textContent=t||'Xuất file Excel bảng điểm'; };
+function drawList(){ xlsFile=null; if(!making) xLab(); $('cnt').textContent=`· ${cls().name}${R.length?` (${R.length} phiếu)`:''}`; $('bXls').disabled=!R.length||making; { const k=R.filter(r=>!r.name).length; $('bNames').hidden=$('bAuto').hidden=!R.length; const q=R.filter(r=>r.name&&r.guess).length; if(!naming) $('autoMsg').innerHTML=q?`<div class="msg w">Có ${q} tên do máy đoán, thầy chưa xác nhận. <button class="btn o" id="bChk" style="margin-top:6px;display:block">Kiểm tra tên</button></div>`:''; $('bChk')&&($('bChk').onclick=checkNames); $('bNames').textContent=k?`Tự chọn tên bằng tay (còn ${k} phiếu)`:'Xem lại tên các phiếu'; } $('bClr').hidden=!R.length;
   $('list').innerHTML=R.length?R.map((r,i)=>{ const g=grade(r),n=who(r); return `<button class="it" data-i="${i}"><b class="s">${g?fmt(g.t):'?'}</b><span class="g">${n.name?`<b>${esc(n.name)}</b>`:`<img src="${r.crop}" alt="Tên viết trên phiếu">`}<small>${i+1}. Mã ${esc(r.code||'?')}${n.lop?' · '+esc(n.lop):''}${g?` · Đúng ${g.n1}/${g.k.p1.length} câu Phần I`:''}</small>${r.flags.map(f=>`<small class="f">${esc(f)}</small>`).join('')}</span></button>`; }).reverse().join(''):'<p class="h">Chưa chấm phiếu nào.</p>'; }
 $('list').onclick=e=>{ const b=e.target.closest('.it'); if(b) open_(R[+b.dataset.i]); };
 function open_(r){
@@ -491,24 +492,42 @@ function nameAt(i,back){
   $('dX').onclick=()=>{ keep(); if(back) return checkNames(); $('det').hidden=true; document.body.style.overflow=''; }; $('nB').onclick=()=>{ keep(); nameAt(i-1); }; $('nN').onclick=()=>{ keep(); nameAt(i+1); };
   list();
 }
+const SH='Ảnh bài làm', TOP=700, ROW=380; // khung ảnh 700 điểm ảnh, mỗi bài 1 dòng tiêu đề + 2 dòng cao
+const wrong=g=>{ const w=[]; if(g){ const a=g.d1.map((o,q)=>o?0:q+1).filter(Boolean),b=g.d2.flatMap((x,q)=>x.map((o,j)=>o?0:(q+1)+'abcd'[j])).filter(Boolean),c=g.d3.map((o,q)=>o?0:q+1).filter(Boolean); if(a.length)w.push('I: '+a.join(', ')); if(b.length)w.push('II: '+b.join(', ')); if(c.length)w.push('III: '+c.join(', ')); } return w.join(' | '); };
+const linkTo=(sh,cell,text)=>({formula:`HYPERLINK("#'${sh}'!${cell}","${text}")`,result:text});
+// trang ảnh: mỗi bài một trang in, có tên, điểm và nút quay về bảng điểm
+async function photos(wb){
+  const ws=wb.addWorksheet(SH,{pageSetup:{orientation:'portrait',paperSize:9,fitToPage:true,fitToWidth:1,fitToHeight:0,margins:{left:.3,right:.3,top:.3,bottom:.3,header:0,footer:0}}}); ws.columns=[{width:82},{width:18}];
+  for(let i=0;i<R.length;i++){ const r=R[i],g=grade(r),n=who(r),at=i*3+1,h=ws.getRow(at),w=wrong(g);
+    h.height=54; h.getCell(1).value=`${i+1}. ${n.name||'Chưa có tên'}${n.lop?' · '+n.lop:''} · Mã ${r.code||'?'} · ${g?`${fmt(g.t)} điểm (I ${fmt(g.a)}; II ${fmt(g.b)}; III ${fmt(g.c)})`:'Chưa có điểm'}${w?`\nCâu sai: ${w}`:''}`; h.getCell(2).value=linkTo('Bảng điểm','B'+(i+2),'Về bảng điểm');
+    h.eachCell((c,j)=>{ c.font={name:'Arial',size:11,bold:j===1,color:{argb:j===1?'FF000000':'FF1D4ED8'},underline:j===2}; c.alignment={vertical:'middle',wrapText:true}; c.fill={type:'pattern',pattern:'solid',fgColor:{argb:'FFE8EDF8'}}; });
+    ws.getRow(at+1).height=ws.getRow(at+2).height=ROW; if(i<R.length-1) ws.getRow(at+2).addPageBreak();
+    let im=null; try{ im=await loadImg(r.img); }catch(e){} if(!im){ ws.getCell(at+1,1).value='Không mở được ảnh phiếu này'; continue; }
+    const k=Math.min(TOP/im.naturalWidth,1000/im.naturalHeight);
+    ws.addImage(wb.addImage({base64:r.img,extension:'jpeg'}),{tl:{col:0.01,row:at+.005},ext:{width:Math.round(im.naturalWidth*k),height:Math.round(im.naturalHeight*k)},editAs:'oneCell'}); }
+}
 async function book(){
+  const pic=S.img!==0, see=i=>pic?[linkTo(SH,'A'+(i*3+1),'Xem ảnh')]:[];
   const wb=new ExcelJS.Workbook(), ws=wb.addWorksheet('Bảng điểm',{views:[{state:'frozen',xSplit:3,ySplit:1}],pageSetup:{orientation:'landscape',paperSize:9,fitToPage:true,fitToWidth:1,fitToHeight:0}});
-  ws.columns=[['STT',6],['Họ và tên',28],['Tên viết trên phiếu',36],['Lớp',9],['Mã đề',9],['Đúng Phần I',9],['Phần I',9],['Phần II',9],['Phần III',9],['Tổng điểm',10],['Câu sai',36],['Cần xem lại',44]].map(([header,width])=>({header,width}));
+  ws.columns=[['STT',6],['Họ và tên',28],['Tên viết trên phiếu',36],['Lớp',9],['Mã đề',9],['Đúng Phần I',9],['Phần I',9],['Phần II',9],['Phần III',9],['Tổng điểm',10],['Câu sai',36],['Cần xem lại',44],...(pic?[['Ảnh bài làm',13]]:[])].map(([header,width])=>({header,width}));
   ws.getRow(1).height=34;
-  R.forEach((r,i)=>{ const g=grade(r),n=who(r),w=[]; if(g){ const a=g.d1.map((o,q)=>o?0:q+1).filter(Boolean),b=g.d2.flatMap((x,q)=>x.map((o,j)=>o?0:(q+1)+'abcd'[j])).filter(Boolean),c=g.d3.map((o,q)=>o?0:q+1).filter(Boolean); if(a.length)w.push('I: '+a.join(', ')); if(b.length)w.push('II: '+b.join(', ')); if(c.length)w.push('III: '+c.join(', ')); }
-    ws.addRow([i+1,n.name,'',n.lop,r.code,g?g.n1:null,g?r2(g.a):null,g?r2(g.b):null,g?r2(g.c):null,g?g.t:null,w.join(' | '),[...(r.name&&r.guess?['Tên do máy đoán, chưa xác nhận']:[]),...r.flags].join('; ')]).height=36;
+  R.forEach((r,i)=>{ const g=grade(r),n=who(r);
+    ws.addRow([i+1,n.name,'',n.lop,r.code,g?g.n1:null,g?r2(g.a):null,g?r2(g.b):null,g?r2(g.c):null,g?g.t:null,wrong(g),[...(r.name&&r.guess?['Tên do máy đoán, chưa xác nhận']:[]),...r.flags].join('; '),...see(i)]).height=36;
     if(r.crop) ws.addImage(wb.addImage({base64:r.crop,extension:'jpeg'}),{tl:{col:2.03,row:i+1.08},ext:{width:246,height:41},editAs:'oneCell'}); });
   const b={style:'thin',color:{argb:'FFC9CEDB'}};
-  const style=(ws,L,N,B)=>ws.eachRow((row,k)=>row.eachCell({includeEmpty:true},(c,j)=>{ c.border={top:b,left:b,bottom:b,right:b}; c.font={name:'Arial',size:11,bold:k===1||j===B,color:{argb:k===1?'FFFFFFFF':'FF000000'}}; c.alignment={vertical:'middle',wrapText:true,horizontal:k>1&&L.includes(j)?'left':'center'}; if(k===1) c.fill={type:'pattern',pattern:'solid',fgColor:{argb:'FF325DBA'}}; if(k>1&&N.includes(j)) c.numFmt='0.00'; }));
+  const style=(ws,L,N,B)=>ws.eachRow((row,k)=>row.eachCell({includeEmpty:true},(c,j)=>{ c.border={top:b,left:b,bottom:b,right:b}; c.font={name:'Arial',size:11,bold:k===1||j===B,color:{argb:k===1?'FFFFFFFF':'FF000000'}}; c.alignment={vertical:'middle',wrapText:true,horizontal:k>1&&L.includes(j)?'left':'center'}; if(k>1&&c.formula) c.font={name:'Arial',size:11,underline:true,color:{argb:'FF1D4ED8'}}; if(k===1) c.fill={type:'pattern',pattern:'solid',fgColor:{argb:'FF325DBA'}}; if(k>1&&N.includes(j)) c.numFmt='0.00'; }));
   style(ws,[2,11,12],[7,8,9,10],10);
   const hs=cls().hs; if(hs.length){ const w2=wb.addWorksheet('Theo danh sách lớp',{views:[{state:'frozen',ySplit:1}]}), left=R.slice();
-    w2.columns=[['STT',6],['Họ và tên',30],['Mã đề',9],['Phần I',9],['Phần II',9],['Phần III',9],['Tổng điểm',11],['Ghi chú',34]].map(([header,width])=>({header,width}));
-    hs.forEach((n,i)=>{ const k=left.findIndex(r=>r.name===n), r=k<0?null:left.splice(k,1)[0], g=r&&grade(r), more=left.some(x=>x.name===n)&&hs.filter(x=>x===n).length<2; w2.addRow([i+1,n,r?r.code:'',g?r2(g.a):null,g?r2(g.b):null,g?r2(g.c):null,g?g.t:null,!r?'Chưa có phiếu':more?'Có hơn 1 phiếu mang tên này':!g?'Chưa có mã đề':r.guess?'Tên do máy đoán, chưa xác nhận':'']); });
+    w2.columns=[['STT',6],['Họ và tên',30],['Mã đề',9],['Phần I',9],['Phần II',9],['Phần III',9],['Tổng điểm',11],['Ghi chú',34],...(pic?[['Ảnh bài làm',13]]:[])].map(([header,width])=>({header,width}));
+    hs.forEach((n,i)=>{ const k=left.findIndex(r=>r.name===n), r=k<0?null:left.splice(k,1)[0], g=r&&grade(r), more=left.some(x=>x.name===n)&&hs.filter(x=>x===n).length<2; w2.addRow([i+1,n,r?r.code:'',g?r2(g.a):null,g?r2(g.b):null,g?r2(g.c):null,g?g.t:null,!r?'Chưa có phiếu':more?'Có hơn 1 phiếu mang tên này':!g?'Chưa có mã đề':r.guess?'Tên do máy đoán, chưa xác nhận':'',...(r?see(R.indexOf(r)):[])]); });
     style(w2,[2,8],[4,5,6,7],7); }
+  if(pic) await photos(wb);
   return wb.xlsx.writeBuffer(); }
-$('bXls').onclick=async()=>{ if(!window.ExcelJS) return toast('Đang tải thư viện Excel, thầy thử lại');
-  const d=new Date(),f=xlsFile||new File([await book()],`Bang diem ${cls().auto?'':cls().name.replace(/[^\p{L}\d ._-]/gu,'')+' '}${d.getDate()}-${d.getMonth()+1}-${d.getFullYear()}.xlsx`,{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'});
-  if(navigator.canShare&&navigator.canShare({files:[f]})&&/iP(hone|ad|od)|Android|Macintosh.*Mobile/.test(navigator.userAgent)){ try{ await navigator.share({files:[f]}); xlsFile=null; return; }catch(e){ if(e.name==='AbortError') return; if(e.name==='NotAllowedError'&&!xlsFile){ xlsFile=f; return toast('Đã tạo xong file. Thầy bấm Xuất lần nữa để lưu'); } } }
+$('xImg').checked=S.img!==0; $('xImg').onchange=e=>{ S.img=e.target.checked?1:0; save(); drawList(); };
+$('bXls').onclick=async()=>{ if(!window.ExcelJS) return toast('Đang tải thư viện Excel, thầy thử lại'); if(making||locked()) return;
+  let buf=null; const cId=S.cur; if(!xlsFile){ making=true; $('bXls').disabled=$('xImg').disabled=true; xLab('Đang tạo file…'); await new Promise(r=>setTimeout(r,30)); try{ buf=await book(); }catch(e){} making=false; $('bXls').disabled=!R.length; $('xImg').disabled=false; xLab(); if(!buf) return toast('Không tạo được file. Thầy thử lại, hoặc bỏ chọn lưu kèm ảnh'); if(cId!==S.cur) return toast('Thầy vừa đổi lớp, bấm Xuất lại'); }
+  const d=new Date(),f=xlsFile||new File([buf],`Bang diem ${cls().auto?'':cls().name.replace(/[^\p{L}\d ._-]/gu,'')+' '}${d.getDate()}-${d.getMonth()+1}-${d.getFullYear()}.xlsx`,{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'});
+  if(navigator.canShare&&navigator.canShare({files:[f]})&&/iP(hone|ad|od)|Android|Macintosh.*Mobile/.test(navigator.userAgent)){ try{ await navigator.share({files:[f]}); xlsFile=null; xLab(); return; }catch(e){ if(e.name==='AbortError') return; if(e.name==='NotAllowedError'&&!xlsFile){ xlsFile=f; xLab('Đã tạo xong, bấm để lưu file'); return toast('Đã tạo xong file. Thầy bấm lần nữa để lưu'); } } }
   const a=document.createElement('a'); a.href=URL.createObjectURL(f); a.download=f.name; document.body.append(a); a.click(); a.remove(); setTimeout(()=>URL.revokeObjectURL(a.href),60000); };
 
 /* ---- Khởi động ---- */
